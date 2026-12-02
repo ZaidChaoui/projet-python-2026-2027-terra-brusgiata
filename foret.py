@@ -120,10 +120,20 @@ def humidite_riviere(forme, colonne, largeur_zone):
     return np.broadcast_to(profil, forme).copy()
 
 
+def vent_depuis_angle(angle_degres):
+    """Renvoie le vecteur unitaire (dy, dx) dans le repère grille (dy vers le bas)."""
+    rad = np.deg2rad(angle_degres)
+    dy = -float(np.sin(rad))
+    dx = float(np.cos(rad))
+    return (dy, dx)
+
+
 def etape(etat, rng, p_base=0.6):
     """Fait avancer la simulation d'un tour en modifiant etat en place."""
     grille = etat["grille"]
     humidite = etat["humidite"]
+    vy, vx = etat.get("vent", (0.0, 0.0))
+    force_vent = float(etat.get("force_vent", 0.0))
     hauteur, largeur = grille.shape
     nouvelle = grille.copy()
 
@@ -133,10 +143,24 @@ def etape(etat, rng, p_base=0.6):
         nouvelle[r, c] = CENDRE
         for nr, nc in voisins(r, c, hauteur, largeur):
             if grille[nr, nc] == ARBRE and nouvelle[nr, nc] != FEU:
-                p = p_base * (1.0 - float(humidite[nr, nc]))
+                h_cible = float(humidite[nr, nc])
+                dy, dx = float(nr - r), float(nc - c)
+                produit_scalaire = dy * vy + dx * vx
+                facteur_vent = 1.0 + force_vent * produit_scalaire
+                p = p_base * (1.0 - h_cible) * facteur_vent
                 p = float(np.clip(p, 0.0, 1.0))
                 if rng.random() < p:
                     nouvelle[nr, nc] = FEU
 
     etat["grille"] = nouvelle
     etat["tour"] += 1
+
+
+def simuler_vent_variable(etat, rng, vent_au_tour, p_base=0.6, max_tours=1000):
+    """Simule en mettant à jour etat['vent'] à chaque tour via vent_au_tour(tour)."""
+    historique = [etat["grille"].copy()]
+    while np.any(etat["grille"] == FEU) and etat["tour"] < max_tours:
+        etat["vent"] = vent_au_tour(etat["tour"])
+        etape(etat, rng, p_base=p_base)
+        historique.append(etat["grille"].copy())
+    return historique
