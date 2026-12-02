@@ -83,22 +83,6 @@ def creer_etat(grille):
         "tour": 0,
     }
 
-
-def etape(etat, rng, p_base=0.6):
-    """Fait avancer la simulation d'un tour en modifiant etat en place."""
-    grille = etat["grille"]
-    hauteur, largeur = grille.shape
-    nouvelle = grille.copy()
-
-    cases_en_feu = np.argwhere(grille == FEU)
-    for r, c in cases_en_feu:
-        r, c = int(r), int(c)
-        nouvelle[r, c] = CENDRE
-        for nr, nc in voisins(r, c, hauteur, largeur):
-            if grille[nr, nc] == ARBRE and nouvelle[nr, nc] != FEU:
-                if rng.random() < p_base:
-                    nouvelle[nr, nc] = FEU
-
     etat["grille"] = nouvelle
     etat["tour"] += 1
 
@@ -110,3 +94,49 @@ def simuler(etat, rng, p_base=0.6, max_tours=1000):
         etape(etat, rng, p_base=p_base)
         historique.append(etat["grille"].copy())
     return historique
+
+def humidite_uniforme(forme, valeur):
+    """Renvoie un tableau d'humidité constant de forme donnée."""
+    return np.full(forme, float(valeur), dtype=float)
+
+
+def humidite_aleatoire(forme, maxi, rng):
+    """Renvoie un tableau d'humidité aléatoire uniforme dans [0, maxi)."""
+    return rng.random(forme) * float(maxi)
+
+
+def humidite_riviere(forme, colonne, largeur_zone):
+    """Renvoie une carte d'humidité centrée sur colonne et décroissante latéralement."""
+    _, largeur = forme
+    if largeur_zone <= 0:
+        carte = np.zeros(forme, dtype=float)
+        if 0 <= colonne < largeur:
+            carte[:, colonne] = 1.0
+        return carte
+
+    indices_col = np.arange(largeur, dtype=float)[None, :]
+    distance = np.abs(indices_col - float(colonne))
+    profil = np.clip(1.0 - distance / float(largeur_zone), 0.0, 1.0)
+    return np.broadcast_to(profil, forme).copy()
+
+
+def etape(etat, rng, p_base=0.6):
+    """Fait avancer la simulation d'un tour en modifiant etat en place."""
+    grille = etat["grille"]
+    humidite = etat["humidite"]
+    hauteur, largeur = grille.shape
+    nouvelle = grille.copy()
+
+    cases_en_feu = np.argwhere(grille == FEU)
+    for r, c in cases_en_feu:
+        r, c = int(r), int(c)
+        nouvelle[r, c] = CENDRE
+        for nr, nc in voisins(r, c, hauteur, largeur):
+            if grille[nr, nc] == ARBRE and nouvelle[nr, nc] != FEU:
+                p = p_base * (1.0 - float(humidite[nr, nc]))
+                p = float(np.clip(p, 0.0, 1.0))
+                if rng.random() < p:
+                    nouvelle[nr, nc] = FEU
+
+    etat["grille"] = nouvelle
+    etat["tour"] += 1

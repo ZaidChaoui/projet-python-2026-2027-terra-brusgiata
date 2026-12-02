@@ -74,3 +74,17 @@ def animer(historique, interval=100, titre="Simulation Terra Brusgiata"):
     plt.tight_layout()
     plt.show()
     return anim
+
+def afficher_foret_et_humidite(grille, humidite, titre_foret="Forêt", titre_hum="Humidité"):
+    """Affiche la forêt et la carte d'humidité côte à côte avec colorbar."""
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 5))
+    _tracer_grille(ax1, grille, titre=titre_foret)
+
+    im2 = ax2.imshow(humidite, cmap="Blues", vmin=0.0, vmax=1.0)
+    ax2.set_title(titre_hum)
+    ax2.set_xticks([])
+    ax2.set_yticks([])
+    fig.colorbar(im2, ax=ax2, label="Humidité")
+
+    plt.tight_layout()
+    plt.show()
