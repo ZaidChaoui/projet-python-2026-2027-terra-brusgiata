@@ -164,3 +164,41 @@ def simuler_vent_variable(etat, rng, vent_au_tour, p_base=0.6, max_tours=1000):
         etape(etat, rng, p_base=p_base)
         historique.append(etat["grille"].copy())
     return historique
+
+def bilan(historique):
+    """Renvoie un dictionnaire d'indicateurs à partir d'un historique de grilles."""
+    grille_initiale = historique[0]
+    grille_finale = historique[-1]
+
+    arbres_initiaux = int(np.sum(grille_initiale == ARBRE))
+    cendres_finales = int(np.sum(grille_finale == CENDRE))
+    proportion_brulee = (
+        cendres_finales / arbres_initiaux if arbres_initiaux > 0 else 0.0
+    )
+
+    duree_tours = len(historique) - 1
+    max_feu_simultanee = max(int(np.sum(g == FEU)) for g in historique)
+
+    return {
+        "proportion_brulee": proportion_brulee,
+        "duree_tours": duree_tours,
+        "max_feu_simultanee": max_feu_simultanee,
+    }
+
+
+def experience(densite, n_repetitions, graine, forme=(100, 100), p_base=1.0):
+    """Lance n_repetitions simulations et renvoie (moyenne, ecart_type) brûlés."""
+    seed_seq = np.random.SeedSequence(graine)
+    graines_reps = seed_seq.spawn(n_repetitions)
+    proportions = []
+
+    for g_rep in graines_reps:
+        rng_foret, rng_feu = np.random.default_rng(g_rep).spawn(2)
+        grille = creer_foret(forme[0], forme[1], densite, rng_foret)
+        allumer_bord_gauche(grille)
+        etat = creer_etat(grille)
+        historique = simuler(etat, rng_feu, p_base=p_base)
+        proportions.append(bilan(historique)["proportion_brulee"])
+
+    valeurs = np.array(proportions, dtype=float)
+    return float(np.mean(valeurs)), float(np.std(valeurs))
