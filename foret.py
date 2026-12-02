@@ -170,10 +170,14 @@ def bilan(historique):
     grille_initiale = historique[0]
     grille_finale = historique[-1]
 
-    arbres_initiaux = int(np.sum(grille_initiale == ARBRE))
+    arbres_et_feux_initiaux = int(
+        np.sum((grille_initiale == ARBRE) | (grille_initiale == FEU))
+    )
     cendres_finales = int(np.sum(grille_finale == CENDRE))
     proportion_brulee = (
-        cendres_finales / arbres_initiaux if arbres_initiaux > 0 else 0.0
+        cendres_finales / arbres_et_feux_initiaux
+        if arbres_et_feux_initiaux > 0
+        else 0.0
     )
 
     duree_tours = len(historique) - 1
