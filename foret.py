@@ -25,3 +25,88 @@ def compter(grille):
         "feu": int(np.sum(grille == FEU)),
         "cendre": int(np.sum(grille == CENDRE)),
     }
+
+DIRECTIONS_VON_NEUMANN = [
+    (-1, 0),  # haut
+    (1, 0),   # bas
+    (0, -1),  # gauche
+    (0, 1),   # droite
+]
+
+
+def voisins(ligne, colonne, hauteur, largeur):
+    """Renvoie la liste des coordonnées (r, c) des voisines valides (von Neumann)."""
+    liste_voisins = []
+    for dr, dc in DIRECTIONS_VON_NEUMANN:
+        nr = ligne + dr
+        nc = colonne + dc
+        if 0 <= nr < hauteur and 0 <= nc < largeur:
+            liste_voisins.append((nr, nc))
+    return liste_voisins
+
+
+def etape_deterministe(grille):
+    """Calcule et renvoie la grille au tour suivant selon la règle déterministe."""
+    hauteur, largeur = grille.shape
+    nouvelle = grille.copy()
+
+    for r in range(hauteur):
+        for c in range(largeur):
+            etat_case = grille[r, c]
+            if etat_case == FEU:
+                nouvelle[r, c] = CENDRE
+            elif etat_case == ARBRE:
+                for nr, nc in voisins(r, c, hauteur, largeur):
+                    if grille[nr, nc] == FEU:
+                        nouvelle[r, c] = FEU
+                        break
+
+    return nouvelle
+
+
+def simuler_deterministe(grille):
+    """Exécute la propagation déterministe jusqu'à extinction et renvoie (grille_finale, nb_tours)."""
+    courante = grille.copy()
+    nb_tours = 0
+    while np.any(courante == FEU):
+        courante = etape_deterministe(courante)
+        nb_tours += 1
+    return courante, nb_tours
+
+def creer_etat(grille):
+    """Construit et renvoie le dictionnaire d'état à partir d'une grille."""
+    return {
+        "grille": grille,
+        "humidite": np.zeros(grille.shape, dtype=float),
+        "vent": (0.0, 0.0),
+        "force_vent": 0.0,
+        "tour": 0,
+    }
+
+
+def etape(etat, rng, p_base=0.6):
+    """Fait avancer la simulation d'un tour en modifiant etat en place."""
+    grille = etat["grille"]
+    hauteur, largeur = grille.shape
+    nouvelle = grille.copy()
+
+    cases_en_feu = np.argwhere(grille == FEU)
+    for r, c in cases_en_feu:
+        r, c = int(r), int(c)
+        nouvelle[r, c] = CENDRE
+        for nr, nc in voisins(r, c, hauteur, largeur):
+            if grille[nr, nc] == ARBRE and nouvelle[nr, nc] != FEU:
+                if rng.random() < p_base:
+                    nouvelle[nr, nc] = FEU
+
+    etat["grille"] = nouvelle
+    etat["tour"] += 1
+
+
+def simuler(etat, rng, p_base=0.6, max_tours=1000):
+    """Exécute la simulation jusqu'à extinction du feu et renvoie l'historique."""
+    historique = [etat["grille"].copy()]
+    while np.any(etat["grille"] == FEU) and etat["tour"] < max_tours:
+        etape(etat, rng, p_base=p_base)
+        historique.append(etat["grille"].copy())
+    return historique

@@ -1,6 +1,7 @@
 import matplotlib.pyplot as plt
 from matplotlib.colors import ListedColormap
 from matplotlib.patches import Patch
+from matplotlib.animation import FuncAnimation
 import numpy as np
 
 COULEURS = [
@@ -51,3 +52,25 @@ def afficher_trois_densites(creer_foret_fn, densites=(0.3, 0.6, 0.9), taille=(10
         _tracer_grille(ax, grille, titre=f"Densité = {d}")
     plt.tight_layout()
     plt.show()
+
+
+def animer(historique, interval=100, titre="Simulation Terra Brusgiata"):
+    fig, ax = plt.subplots(figsize=(6, 6))
+    im = _tracer_grille(ax, historique[0], titre=f"{titre} — Tour 0")
+
+    def mettre_a_jour(num_tour):
+        im.set_data(historique[num_tour])
+        ax.set_title(f"{titre} — Tour {num_tour}")
+        return [im]
+
+    anim = FuncAnimation(
+        fig,
+        mettre_a_jour,
+        frames=len(historique),
+        interval=interval,
+        blit=False,
+        repeat=False,
+    )
+    plt.tight_layout()
+    plt.show()
+    return anim
