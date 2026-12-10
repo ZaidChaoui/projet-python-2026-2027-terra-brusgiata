@@ -154,3 +154,50 @@ def afficher_foret_et_humidite(grille, humidite, titre_foret="Forêt", titre_hum
 
     plt.tight_layout()
     plt.show()
+
+
+def afficher_relief(altitude, titre="Relief"):
+    """Affiche le relief avec la palette 'terrain', des courbes de niveau et une barre de couleur."""
+    fig, ax = plt.subplots(figsize=(7, 5))
+    im = ax.imshow(altitude, cmap="terrain")
+    ax.contour(altitude, colors="black", linewidths=0.5, alpha=0.6)
+    cbar = fig.colorbar(im, ax=ax)
+    cbar.set_label("Altitude (m)")
+    ax.set_title(titre)
+    ax.axis("off")
+    plt.tight_layout()
+    plt.show()
+
+
+def dessiner_terrain(ax, grille, vegetation, titre="", altitude=None):
+    """Affiche le terrain sur ax avec courbes de niveau optionnelles et renvoie l'image."""
+    im = ax.imshow(image_terrain(grille, vegetation))
+    if altitude is not None:
+        ax.contour(altitude, colors="black", linewidths=0.5, alpha=0.6)
+    ax.set_title(titre)
+    ax.axis("off")
+    legende_terrain(ax)
+    return im
+
+
+def animer_terrain(historique, vegetation, intervalle=50, altitude=None):
+    """Anime l'historique d'une simulation sur une carte de végétation."""
+    fig, ax = plt.subplots(figsize=(8, 6))
+    im = dessiner_terrain(ax, historique[0], vegetation, titre="Tour 0", altitude=altitude)
+
+    def mise_a_jour(i):
+        im.set_data(image_terrain(historique[i], vegetation))
+        ax.set_title(f"Tour {i}")
+        return [im]
+
+    anim = FuncAnimation(
+        fig,
+        mise_a_jour,
+        frames=len(historique),
+        interval=intervalle,
+        blit=False,
+        repeat=False,
+    )
+    plt.tight_layout()
+    plt.show()
+    return anim

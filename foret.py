@@ -31,6 +31,7 @@ INFLAMMABILITE = {
     FORET: 1.0,
     HABITATION: 0.4,
 }
+COEF_PENTE = 0.078
 
 def creer_foret(hauteur, largeur, densite, rng):
     masque_arbres = rng.random((hauteur, largeur)) < densite
@@ -235,3 +236,43 @@ def experience(densite, n_repetitions, graine, forme=(100, 100), p_base=1.0):
 
     valeurs = np.array(proportions, dtype=float)
     return float(np.mean(valeurs)), float(np.std(valeurs))
+
+def facteur_pente(dz, taille_case):
+    """Calcule le facteur multiplicatif dû à la pente entre deux cases."""
+    theta_deg = float(np.rad2deg(np.arctan(dz / taille_case)))
+    return float(np.exp(COEF_PENTE * theta_deg))
+
+
+def etape(etat, rng, p_base=0.6):
+    """Fait avancer la simulation d'un tour en modifiant etat en place."""
+    grille = etat["grille"]
+    humidite = etat["humidite"]
+    vegetation = etat.get("vegetation", np.full(grille.shape, FORET, dtype=int))
+    altitude = etat.get("altitude", np.zeros(grille.shape, dtype=float))
+    taille_case = float(etat.get("taille_case", 1.0))
+    vy, vx = etat.get("vent", (0.0, 0.0))
+    force_vent = float(etat.get("force_vent", 0.0))
+    hauteur, largeur = grille.shape
+    nouvelle = grille.copy()
+
+    cases_en_feu = np.argwhere(grille == FEU)
+    for r, c in cases_en_feu:
+        r, c = int(r), int(c)
+        nouvelle[r, c] = CENDRE
+        alt_feu = float(altitude[r, c])
+        for nr, nc in voisins(r, c, hauteur, largeur):
+            if grille[nr, nc] == ARBRE and nouvelle[nr, nc] != FEU:
+                infl = float(INFLAMMABILITE[int(vegetation[nr, nc])])
+                h_cible = float(humidite[nr, nc])
+                dy, dx = float(nr - r), float(nc - c)
+                produit_scalaire = dy * vy + dx * vx
+                facteur_vent = 1.0 + force_vent * produit_scalaire
+                dz = float(altitude[nr, nc]) - alt_feu
+                f_pente = facteur_pente(dz, taille_case)
+                p = p_base * infl * (1.0 - h_cible) * facteur_vent * f_pente
+                p = float(np.clip(p, 0.0, 1.0))
+                if rng.random() < p:
+                    nouvelle[nr, nc] = FEU
+
+    etat["grille"] = nouvelle
+    etat["tour"] += 1
