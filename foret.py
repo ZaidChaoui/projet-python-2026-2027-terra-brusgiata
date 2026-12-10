@@ -4,6 +4,33 @@ VIDE = 0
 ARBRE = 1
 FEU = 2
 CENDRE = 3
+EAU = 0
+ROCHE = 1
+ROUTE = 2
+PRAIRIE = 3
+MAQUIS = 4
+FORET = 5
+HABITATION = 6
+
+NOMS_TYPES = {
+    EAU: "eau",
+    ROCHE: "roche",
+    ROUTE: "route",
+    PRAIRIE: "prairie",
+    MAQUIS: "maquis",
+    FORET: "forêt",
+    HABITATION: "habitation",
+}
+
+INFLAMMABILITE = {
+    EAU: 0.0,
+    ROCHE: 0.0,
+    ROUTE: 0.0,
+    PRAIRIE: 0.7,
+    MAQUIS: 1.3,
+    FORET: 1.0,
+    HABITATION: 0.4,
+}
 
 def creer_foret(hauteur, largeur, densite, rng):
     masque_arbres = rng.random((hauteur, largeur)) < densite
@@ -80,11 +107,11 @@ def creer_etat(grille):
         "humidite": np.zeros(grille.shape, dtype=float),
         "vent": (0.0, 0.0),
         "force_vent": 0.0,
+        "vegetation": np.full(grille.shape, FORET, dtype=int),
+        "altitude": np.zeros(grille.shape, dtype=float),
+        "taille_case": 1.0,
         "tour": 0,
-    }
-
-    etat["grille"] = nouvelle
-    etat["tour"] += 1
+    }       
 
 
 def simuler(etat, rng, p_base=0.6, max_tours=1000):
@@ -132,6 +159,7 @@ def etape(etat, rng, p_base=0.6):
     """Fait avancer la simulation d'un tour en modifiant etat en place."""
     grille = etat["grille"]
     humidite = etat["humidite"]
+    vegetation = etat.get("vegetation", np.full(grille.shape, FORET, dtype=int))
     vy, vx = etat.get("vent", (0.0, 0.0))
     force_vent = float(etat.get("force_vent", 0.0))
     hauteur, largeur = grille.shape
@@ -143,11 +171,12 @@ def etape(etat, rng, p_base=0.6):
         nouvelle[r, c] = CENDRE
         for nr, nc in voisins(r, c, hauteur, largeur):
             if grille[nr, nc] == ARBRE and nouvelle[nr, nc] != FEU:
+                infl = float(INFLAMMABILITE[int(vegetation[nr, nc])])
                 h_cible = float(humidite[nr, nc])
                 dy, dx = float(nr - r), float(nc - c)
                 produit_scalaire = dy * vy + dx * vx
                 facteur_vent = 1.0 + force_vent * produit_scalaire
-                p = p_base * (1.0 - h_cible) * facteur_vent
+                p = p_base * infl * (1.0 - h_cible) * facteur_vent
                 p = float(np.clip(p, 0.0, 1.0))
                 if rng.random() < p:
                     nouvelle[nr, nc] = FEU

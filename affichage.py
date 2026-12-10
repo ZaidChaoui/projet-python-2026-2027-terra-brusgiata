@@ -3,6 +3,9 @@ from matplotlib.colors import ListedColormap
 from matplotlib.patches import Patch
 from matplotlib.animation import FuncAnimation
 import numpy as np
+from matplotlib.patches import Patch
+import foret as f
+
 
 COULEURS = [
 "#D2B48C",  # 0 : VIDE (brun clair)
@@ -19,6 +22,69 @@ ETATS_LEGENDE = [
     (2, "Feu"),
     (3, "Cendre"),
 ]
+
+COULEURS_TYPES = np.array([
+    [0.23, 0.48, 0.84],  # eau
+    [0.62, 0.62, 0.62],  # roche
+    [0.33, 0.33, 0.33],  # route
+    [0.79, 0.84, 0.49],  # prairie
+    [0.48, 0.60, 0.23],  # maquis
+    [0.12, 0.42, 0.18],  # forêt
+    [0.85, 0.33, 0.31],  # habitation
+])
+COULEUR_FEU = np.array([1.0, 0.48, 0.0])
+COULEUR_CENDRE = np.array([0.15, 0.15, 0.15])
+
+
+def image_terrain(grille, vegetation):
+    """Renvoie une image RVB (hauteur, largeur, 3) représentant le terrain et l'état du feu."""
+    img = COULEURS_TYPES[vegetation]
+    img[grille == f.FEU] = COULEUR_FEU
+    img[grille == f.CENDRE] = COULEUR_CENDRE
+    return img
+
+
+def legende_terrain(ax):
+    """Ajoute la légende des 7 types de terrain, du feu et de la cendre à droite de la carte."""
+    elements = [
+        Patch(facecolor=COULEURS_TYPES[t], label=f.NOMS_TYPES[t])
+        for t in range(len(COULEURS_TYPES))
+    ]
+    elements.append(Patch(facecolor=COULEUR_FEU, label="feu"))
+    elements.append(Patch(facecolor=COULEUR_CENDRE, label="cendre"))
+    ax.legend(handles=elements, loc="upper left", bbox_to_anchor=(1.02, 1.0))
+
+
+def dessiner_terrain(ax, grille, vegetation, titre=""):
+    """Affiche le terrain sur ax et renvoie l'objet image créé."""
+    im = ax.imshow(image_terrain(grille, vegetation))
+    ax.set_title(titre)
+    ax.axis("off")
+    legende_terrain(ax)
+    return im
+
+
+def animer_terrain(historique, vegetation, intervalle=50):
+    """Anime l'historique d'une simulation sur une carte de végétation."""
+    fig, ax = plt.subplots(figsize=(8, 6))
+    im = dessiner_terrain(ax, historique[0], vegetation, titre="Tour 0")
+
+    def mise_a_jour(i):
+        im.set_data(image_terrain(historique[i], vegetation))
+        ax.set_title(f"Tour {i}")
+        return [im]
+
+    anim = FuncAnimation(
+        fig,
+        mise_a_jour,
+        frames=len(historique),
+        interval=intervalle,
+        blit=False,
+        repeat=False,
+    )
+    plt.tight_layout()
+    plt.show()
+    return anim
 
 
 def _tracer_grille(ax, grille, titre=""):
